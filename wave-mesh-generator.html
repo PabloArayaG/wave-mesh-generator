@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wave Mesh — Generador de fondos</title>
+<style>
+  :root{
+    --bg:#0b0b0c; --panel:#121214; --line:#232326;
+    --text:#ececee; --muted:#78787f;
+    --mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --sans:"Inter", -apple-system, system-ui, sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:var(--sans); font-size:13px;
+    display:flex; overflow:hidden;
+  }
+
+  /* ---------- Panel ---------- */
+  aside{
+    width:300px; min-width:300px; height:100vh;
+    background:var(--panel); border-right:1px solid var(--line);
+    display:flex; flex-direction:column;
+  }
+  .brand{
+    padding:18px 20px 14px; border-bottom:1px solid var(--line);
+    display:flex; align-items:baseline; justify-content:space-between;
+  }
+  .brand h1{
+    font-family:var(--mono); font-size:12px; font-weight:500;
+    letter-spacing:.12em; text-transform:uppercase;
+  }
+  .brand span{font-family:var(--mono); font-size:10px; color:var(--muted);}
+  .controls{
+    flex:1; overflow-y:auto; padding:8px 20px 20px;
+    scrollbar-width:thin; scrollbar-color:#2c2c30 transparent;
+  }
+  .group{padding:14px 0 6px; border-bottom:1px solid var(--line);}
+  .group:last-child{border-bottom:none;}
+  .group > h2{
+    font-family:var(--mono); font-size:10px; font-weight:500;
+    letter-spacing:.14em; text-transform:uppercase;
+    color:var(--muted); margin-bottom:10px;
+  }
+  .row{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
+  .row label{flex:0 0 88px; color:var(--muted); font-size:12px;}
+  .row output{
+    flex:0 0 44px; text-align:right;
+    font-family:var(--mono); font-size:11px; color:var(--text);
+  }
+  input[type=range]{
+    flex:1; -webkit-appearance:none; appearance:none;
+    height:2px; background:#2c2c30; border-radius:1px;
+    outline:none; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:12px; height:12px; border-radius:50%;
+    background:var(--text); border:none; cursor:grab;
+  }
+  input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px rgba(236,236,238,.25);}
+  input[type=range]::-moz-range-thumb{
+    width:12px; height:12px; border-radius:50%;
+    background:var(--text); border:none; cursor:grab;
+  }
+  input[type=range]:disabled{opacity:.35; cursor:default;}
+
+  .toggle{
+    position:relative; width:34px; height:18px; border-radius:9px;
+    background:#2c2c30; border:none; cursor:pointer; flex:0 0 34px;
+    transition:background .2s;
+  }
+  .toggle::after{
+    content:""; position:absolute; top:2px; left:2px;
+    width:14px; height:14px; border-radius:50%;
+    background:var(--muted); transition:transform .2s, background .2s;
+  }
+  .toggle[aria-pressed="true"]{background:var(--text);}
+  .toggle[aria-pressed="true"]::after{transform:translateX(16px); background:var(--bg);}
+
+  .swatches{display:flex; gap:8px; align-items:center;}
+  .swatch{
+    width:22px; height:22px; border-radius:50%;
+    border:1px solid var(--line); cursor:pointer; position:relative;
+  }
+  .swatch.active{box-shadow:0 0 0 2px var(--bg), 0 0 0 3.5px var(--text);}
+  .swatch.transparent{
+    background:
+      linear-gradient(45deg,#3a3a3e 25%,transparent 25%,transparent 75%,#3a3a3e 75%),
+      linear-gradient(45deg,#3a3a3e 25%,#1c1c1f 25%,#1c1c1f 75%,#3a3a3e 75%);
+    background-size:8px 8px; background-position:0 0,4px 4px;
+  }
+  input[type=color]{
+    width:22px; height:22px; border:1px solid var(--line);
+    border-radius:50%; padding:0; background:none; cursor:pointer; overflow:hidden;
+  }
+  input[type=color]::-webkit-color-swatch-wrapper{padding:0;}
+  input[type=color]::-webkit-color-swatch{border:none; border-radius:50%;}
+
+  .ratios{display:flex; gap:6px; flex-wrap:wrap;}
+  .ratios button{
+    font-family:var(--mono); font-size:10px; padding:5px 10px;
+    background:transparent; color:var(--muted);
+    border:1px solid var(--line); border-radius:5px; cursor:pointer;
+    transition:color .15s, border-color .15s;
+  }
+  .ratios button:hover{color:var(--text);}
+  .ratios button.active{color:var(--bg); background:var(--text); border-color:var(--text);}
+
+  .actions{
+    padding:14px 20px; border-top:1px solid var(--line);
+    display:grid; grid-template-columns:1fr 1fr; gap:8px;
+  }
+  .actions .full{grid-column:1 / -1;}
+  button.btn{
+    font-family:var(--mono); font-size:11px; letter-spacing:.06em;
+    padding:9px 0; border-radius:6px;
+    border:1px solid var(--line); background:transparent; color:var(--text);
+    cursor:pointer; transition:background .15s, border-color .15s;
+  }
+  button.btn:hover{border-color:#3a3a3e; background:#18181b;}
+  button.btn.primary{background:var(--text); color:var(--bg); border-color:var(--text);}
+  button.btn.primary:hover{background:#fff;}
+  .hint{
+    grid-column:1 / -1; font-family:var(--mono); font-size:9.5px;
+    color:var(--muted); text-align:center; line-height:1.5; margin-top:2px;
+  }
+
+  /* ---------- Stage ---------- */
+  main{
+    flex:1; display:flex; align-items:center; justify-content:center;
+    padding:32px; min-width:0;
+  }
+  #stage{width:100%; height:100%; display:flex; align-items:center; justify-content:center;}
+  #preview{
+    border-radius:4px;
+    box-shadow:0 0 0 1px var(--line), 0 24px 80px rgba(0,0,0,.55);
+    background:
+      linear-gradient(45deg,#3a3a3e 25%,transparent 25%,transparent 75%,#3a3a3e 75%),
+      linear-gradient(45deg,#3a3a3e 25%,#1c1c1f 25%,#1c1c1f 75%,#3a3a3e 75%);
+    background-size:16px 16px; background-position:0 0,8px 8px;
+  }
+
+  @media (max-width:760px){
+    body{flex-direction:column; overflow:auto;}
+    aside{width:100%; min-width:0; height:auto; order:2; border-right:none; border-top:1px solid var(--line);}
+    main{order:1; min-height:46vh; padding:16px;}
+  }
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="brand">
+    <h1>Wave Mesh</h1>
+    <span>fondos para web</span>
+  </div>
+
+  <div class="controls">
+
+    <div class="group">
+      <h2>Animación</h2>
+      <div class="row">
+        <label id="animLabel">Animar</label>
+        <button class="toggle" id="animToggle" aria-pressed="false" aria-labelledby="animLabel"></button>
+        <output style="flex:1"></output>
+      </div>
+      <div class="row"><label for="speed">Vel. onda</label><input type="range" id="speed" min="0" max="1.5" step="0.01" disabled><output></output></div>
+      <div class="row"><label for="spinSpeed">Vel. giro</label><input type="range" id="spinSpeed" min="-40" max="40" step="1" disabled><output></output></div>
+    </div>
+
+    <div class="group">
+      <h2>Estructura</h2>
+      <div class="row"><label for="count">Anillos</label><input type="range" id="count" min="30" max="360" step="1"><output></output></div>
+      <div class="row"><label for="rx">Radio X</label><input type="range" id="rx" min="40" max="600" step="1"><output></output></div>
+      <div class="row"><label for="ry">Radio Y</label><input type="range" id="ry" min="40" max="600" step="1"><output></output></div>
+      <div class="row"><label for="grow">Escala final</label><input type="range" id="grow" min="0.3" max="2.5" step="0.01"><output></output></div>
+    </div>
+
+    <div class="group">
+      <h2>Onda</h2>
+      <div class="row"><label for="a1">Amplitud 1</label><input type="range" id="a1" min="0" max="400" step="1"><output></output></div>
+      <div class="row"><label for="f1">Frecuencia 1</label><input type="range" id="f1" min="0.25" max="4" step="0.05"><output></output></div>
+      <div class="row"><label for="a2">Amplitud 2</label><input type="range" id="a2" min="0" max="300" step="1"><output></output></div>
+      <div class="row"><label for="f2">Frecuencia 2</label><input type="range" id="f2" min="0.25" max="6" step="0.05"><output></output></div>
+      <div class="row"><label for="phase">Fase</label><input type="range" id="phase" min="0" max="6.28" step="0.01"><output></output></div>
+      <div class="row"><label for="base">Altura base</label><input type="range" id="base" min="0.15" max="0.85" step="0.01"><output></output></div>
+    </div>
+
+    <div class="group">
+      <h2>Rotación</h2>
+      <div class="row"><label for="follow">Seguir onda</label><input type="range" id="follow" min="0" max="1.5" step="0.01"><output></output></div>
+      <div class="row"><label for="spin">Giro total</label><input type="range" id="spin" min="-360" max="360" step="1"><output></output></div>
+    </div>
+
+    <div class="group">
+      <h2>Trazo</h2>
+      <div class="row"><label for="sw">Grosor</label><input type="range" id="sw" min="0.2" max="2.5" step="0.05"><output></output></div>
+      <div class="row"><label for="op">Opacidad</label><input type="range" id="op" min="0.03" max="1" step="0.01"><output></output></div>
+      <div class="row">
+        <label>Color línea</label>
+        <div class="swatches">
+          <div class="swatch" data-stroke="#9a9aa0" style="background:#9a9aa0"></div>
+          <div class="swatch" data-stroke="#1a1a1a" style="background:#1a1a1a"></div>
+          <div class="swatch" data-stroke="#ffffff" style="background:#ffffff"></div>
+          <input type="color" id="strokeCustom" value="#9a9aa0" title="Color personalizado">
+        </div>
+      </div>
+      <div class="row">
+        <label>Fondo</label>
+        <div class="swatches">
+          <div class="swatch" data-bg="#ffffff" style="background:#ffffff"></div>
+          <div class="swatch" data-bg="#0b0b0c" style="background:#0b0b0c"></div>
+          <div class="swatch transparent" data-bg="transparent" title="Transparente"></div>
+          <input type="color" id="bgCustom" value="#ffffff" title="Fondo personalizado">
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Formato</h2>
+      <div class="ratios">
+        <button data-ratio="16:9">16:9</button>
+        <button data-ratio="3:2">3:2</button>
+        <button data-ratio="4:3">4:3</button>
+        <button data-ratio="1:1">1:1</button>
+        <button data-ratio="9:16">9:16</button>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="actions">
+    <button class="btn full" id="randomize">Aleatorio ↺</button>
+    <button class="btn" id="dlSvg">SVG</button>
+    <button class="btn" id="dlPng">PNG 2×</button>
+    <button class="btn" id="dlWebp">WebP</button>
+    <button class="btn primary" id="dlEmbed">Copiar embed</button>
+    <div class="hint">WebP para fondos estáticos · Copiar embed → pégalo en tu HTML y funciona al tiro</div>
+  </div>
+</aside>
+
+<main><div id="stage"><canvas id="preview"></canvas></div></main>
+
+<script>
+(function(){
+  "use strict";
+
+  var BASE_W = 2200;
+
+  var state = {
+    anim: false, speed: 0.25, spinSpeed: 6,
+    count: 160,
+    rx: 340, ry: 300, grow: 1.15,
+    a1: 190, f1: 1.35, a2: 90, f2: 2.6,
+    phase: 1.2, base: 0.55,
+    follow: 0.6, spin: 40,
+    sw: 0.7, op: 0.35,
+    stroke: "#9a9aa0", bg: "#ffffff",
+    ratio: "3:2"
+  };
+
+  var sliders = ["speed","spinSpeed","count","rx","ry","grow","a1","f1","a2","f2","phase","base","follow","spin","sw","op"];
+
+  // Estado de animación (no se toca al mover sliders)
+  var animPhase = 0, animSpin = 0, lastT = null, rafId = null;
+
+  function dims(){
+    var p = state.ratio.split(":");
+    return { w: BASE_W, h: Math.round(BASE_W * p[1] / p[0]) };
+  }
+
+  function wave(t, H, ph){
+    return H * state.base
+      + state.a1 * Math.sin(t * state.f1 * Math.PI * 2 + ph)
+      + state.a2 * Math.sin(t * state.f2 * Math.PI * 2 + ph * 1.7);
+  }
+
+  // Dibuja la escena en unidades de diseño (W x H)
+  function drawScene(ctx, W, H, ph, spinOff){
+    if (state.bg !== "transparent"){
+      ctx.fillStyle = state.bg;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      ctx.clearRect(0, 0, W, H);
+    }
+    ctx.strokeStyle = state.stroke;
+    ctx.globalAlpha = state.op;
+
+    var n = Math.round(state.count);
+    var pad = Math.max(state.rx, state.ry) * 0.6;
+    var span = W + pad * 2;
+    var eps = 0.002;
+
+    for (var i = 0; i < n; i++){
+      var t = n === 1 ? 0.5 : i / (n - 1);
+      var cx = -pad + t * span;
+      var cy = wave(t, H, ph);
+
+      var dy = (wave(t + eps, H, ph) - wave(t - eps, H, ph)) / (2 * eps * span);
+      var slope = Math.atan(dy);
+
+      var s = 1 + (state.grow - 1) * t;
+      var rot = slope * state.follow + (state.spin * t + spinOff) * Math.PI / 180;
+
+      ctx.lineWidth = state.sw * (0.75 + 0.5 * Math.abs(Math.sin(t * Math.PI * 2 + ph)));
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, state.rx * s, state.ry * s, rot, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- Preview (canvas) ----------
+  var stage = document.getElementById("stage");
+  var canvas = document.getElementById("preview");
+  var pctx = canvas.getContext("2d");
+
+  function fitCanvas(){
+    var d = dims();
+    var maxW = stage.clientWidth, maxH = stage.clientHeight;
+    var scale = Math.min(maxW / d.w, maxH / d.h);
+    var cssW = Math.max(1, Math.floor(d.w * scale));
+    var cssH = Math.max(1, Math.floor(d.h * scale));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = cssW + "px";
+    canvas.style.height = cssH + "px";
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+  }
+
+  function renderFrame(){
+    var d = dims();
+    pctx.setTransform(canvas.width / d.w, 0, 0, canvas.height / d.h, 0, 0);
+    drawScene(pctx, d.w, d.h, state.phase + animPhase, animSpin);
+  }
+
+  function loop(now){
+    if (lastT === null) lastT = now;
+    var dt = Math.min((now - lastT) / 1000, 0.05);
+    lastT = now;
+    animPhase += state.speed * dt;
+    animSpin += state.spinSpeed * dt;
+    renderFrame();
+    rafId = state.anim ? requestAnimationFrame(loop) : null;
+  }
+
+  function setAnim(on){
+    state.anim = on;
+    document.getElementById("animToggle").setAttribute("aria-pressed", String(on));
+    document.getElementById("speed").disabled = !on;
+    document.getElementById("spinSpeed").disabled = !on;
+    if (on && !rafId){ lastT = null; rafId = requestAnimationFrame(loop); }
+    if (!on && rafId){ cancelAnimationFrame(rafId); rafId = null; renderFrame(); }
+  }
+
+  document.getElementById("animToggle").addEventListener("click", function(){
+    setAnim(!state.anim);
+  });
+
+  window.addEventListener("resize", function(){ fitCanvas(); if(!state.anim) renderFrame(); });
+
+  // ---------- Sliders ----------
+  var fmt = {
+    grow:2, f1:2, f2:2, phase:2, base:2, follow:2, sw:2, op:2, speed:2
+  };
+  function fmtVal(id, v){ return fmt[id] ? v.toFixed(fmt[id]) : String(Math.round(v)); }
+
+  sliders.forEach(function(id){
+    var el = document.getElementById(id);
+    var out = el.parentElement.querySelector("output");
+    el.value = state[id];
+    out.textContent = fmtVal(id, state[id]);
+    el.addEventListener("input", function(){
+      state[id] = parseFloat(el.value);
+      out.textContent = fmtVal(id, state[id]);
+      if (!state.anim) renderFrame();
+    });
+  });
+
+  // ---------- Swatches ----------
+  function bindSwatches(attr, key, customInput){
+    var swatches = document.querySelectorAll(".swatch[data-" + attr + "]");
+    function setActive(val){
+      swatches.forEach(function(s){ s.classList.toggle("active", s.dataset[attr] === val); });
+    }
+    swatches.forEach(function(s){
+      s.addEventListener("click", function(){
+        state[key] = s.dataset[attr];
+        setActive(state[key]);
+        if (!state.anim) renderFrame();
+      });
+    });
+    customInput.addEventListener("input", function(){
+      state[key] = customInput.value;
+      setActive(null);
+      if (!state.anim) renderFrame();
+    });
+    setActive(state[key]);
+  }
+  bindSwatches("stroke", "stroke", document.getElementById("strokeCustom"));
+  bindSwatches("bg", "bg", document.getElementById("bgCustom"));
+
+  // ---------- Ratios ----------
+  var ratioBtns = document.querySelectorAll(".ratios button");
+  ratioBtns.forEach(function(b){
+    b.classList.toggle("active", b.dataset.ratio === state.ratio);
+    b.addEventListener("click", function(){
+      state.ratio = b.dataset.ratio;
+      ratioBtns.forEach(function(x){ x.classList.toggle("active", x === b); });
+      fitCanvas();
+      if (!state.anim) renderFrame();
+    });
+  });
+
+  // ---------- Aleatorio ----------
+  function rnd(min, max){ return min + Math.random() * (max - min); }
+  document.getElementById("randomize").addEventListener("click", function(){
+    state.count = Math.round(rnd(90, 300));
+    state.rx = Math.round(rnd(160, 520));
+    state.ry = Math.round(rnd(160, 520));
+    state.grow = rnd(0.6, 1.8);
+    state.a1 = Math.round(rnd(80, 340));
+    state.f1 = rnd(0.6, 2.4);
+    state.a2 = Math.round(rnd(0, 200));
+    state.f2 = rnd(1, 4.5);
+    state.phase = rnd(0, 6.28);
+    state.base = rnd(0.35, 0.7);
+    state.follow = rnd(0, 1.2);
+    state.spin = Math.round(rnd(-180, 180));
+    state.sw = rnd(0.4, 1.2);
+    state.op = rnd(0.15, 0.5);
+    sliders.forEach(function(id){
+      var el = document.getElementById(id);
+      el.value = state[id];
+      el.parentElement.querySelector("output").textContent = fmtVal(id, state[id]);
+    });
+    if (!state.anim) renderFrame();
+  });
+
+  // ---------- Exports ----------
+  function download(blob, name){
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  }
+
+  function currentPhase(){ return state.phase + animPhase; }
+
+  // SVG estático (frame actual)
+  function buildSVG(){
+    var d = dims(), W = d.w, H = d.h;
+    var n = Math.round(state.count);
+    var pad = Math.max(state.rx, state.ry) * 0.6;
+    var span = W + pad * 2;
+    var eps = 0.002;
+    var ph = currentPhase();
+    var parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">'];
+    if (state.bg !== "transparent"){
+      parts.push('<rect width="' + W + '" height="' + H + '" fill="' + state.bg + '"/>');
+    }
+    parts.push('<g fill="none" stroke="' + state.stroke + '" stroke-opacity="' + state.op + '">');
+    for (var i = 0; i < n; i++){
+      var t = n === 1 ? 0.5 : i / (n - 1);
+      var cx = -pad + t * span;
+      var cy = wave(t, H, ph);
+      var dy = (wave(t + eps, H, ph) - wave(t - eps, H, ph)) / (2 * eps * span);
+      var slope = Math.atan(dy) * 180 / Math.PI;
+      var s = 1 + (state.grow - 1) * t;
+      var rot = slope * state.follow + state.spin * t + animSpin;
+      var swi = state.sw * (0.75 + 0.5 * Math.abs(Math.sin(t * Math.PI * 2 + ph)));
+      parts.push('<ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) +
+        '" rx="' + (state.rx * s).toFixed(1) + '" ry="' + (state.ry * s).toFixed(1) +
+        '" stroke-width="' + swi.toFixed(2) +
+        '" transform="rotate(' + rot.toFixed(2) + ' ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ')"/>');
+    }
+    parts.push('</g></svg>');
+    return parts.join("");
+  }
+
+  document.getElementById("dlSvg").addEventListener("click", function(){
+    download(new Blob([buildSVG()], {type:"image/svg+xml"}), "wave-mesh.svg");
+  });
+
+  function exportRaster(type, quality, scale, name){
+    var d = dims();
+    var c = document.createElement("canvas");
+    c.width = d.w * scale;
+    c.height = d.h * scale;
+    var ctx = c.getContext("2d");
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    drawScene(ctx, d.w, d.h, currentPhase(), animSpin);
+    c.toBlob(function(b){
+      if (b) download(b, name);
+      else alert("Este navegador no soporta export " + type);
+    }, type, quality);
+  }
+
+  document.getElementById("dlPng").addEventListener("click", function(){
+    exportRaster("image/png", undefined, 2, "wave-mesh.png");
+  });
+  document.getElementById("dlWebp").addEventListener("click", function(){
+    exportRaster("image/webp", 0.9, 1, "wave-mesh.webp");
+  });
+
+  // ---------- Embed JS (fondo animado autocontenido) ----------
+  function buildEmbed(){
+    var cfg = {
+      count: Math.round(state.count),
+      rx: state.rx, ry: state.ry, grow: state.grow,
+      a1: state.a1, f1: state.f1, a2: state.a2, f2: state.f2,
+      phase: currentPhase(), base: state.base,
+      follow: state.follow, spin: state.spin,
+      sw: state.sw, op: state.op,
+      stroke: state.stroke, bg: state.bg,
+      speed: state.anim ? state.speed : 0.25,
+      spinSpeed: state.anim ? state.spinSpeed : 6,
+      designW: BASE_W
+    };
+    var cfgJson = JSON.stringify(cfg, null, 2);
+
+    return '<!-- ============================================================\n' +
+'     WAVE MESH BACKGROUND (autocontenido, sin dependencias)\n' +
+'     Pega este bloque completo dentro de cualquier contenedor\n' +
+'     con position:relative y overflow:hidden.\n' +
+'     En React/Next: monta el codigo de la IIFE en un useEffect\n' +
+'     apuntando a un ref en vez de currentScript.\n' +
+'     ============================================================ -->\n' +
+'<div class="wave-mesh-bg" aria-hidden="true" style="position:absolute; inset:0; z-index:0; pointer-events:none;"></div>\n' +
+'<script>\n' +
+'  (function(){\n' +
+'    var cfg = ' + cfgJson.replace(/\n/g, '\n    ') + ';\n' +
+'\n' +
+'    var host = document.currentScript.previousElementSibling;\n' +
+'    if (!host || !host.classList.contains("wave-mesh-bg")) return;\n' +
+'\n' +
+'    var canvas = document.createElement("canvas");\n' +
+'    canvas.style.cssText = "position:absolute; inset:0; width:100%; height:100%; display:block;";\n' +
+'    host.appendChild(canvas);\n' +
+'    var ctx = canvas.getContext("2d");\n' +
+'\n' +
+'    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");\n' +
+'    var visible = true, running = false, rafId = null, lastT = null;\n' +
+'    var ph = cfg.phase, spinOff = 0;\n' +
+'\n' +
+'    function wave(t, H, phase){\n' +
+'      return H * cfg.base\n' +
+'        + cfg.a1 * u * Math.sin(t * cfg.f1 * Math.PI * 2 + phase)\n' +
+'        + cfg.a2 * u * Math.sin(t * cfg.f2 * Math.PI * 2 + phase * 1.7);\n' +
+'    }\n' +
+'\n' +
+'    var u = 1; // escala uniforme (se recalcula en resize)\n' +
+'\n' +
+'    function draw(){\n' +
+'      var W = canvas.width, H = canvas.height;\n' +
+'      if (!W || !H) return;\n' +
+'      if (cfg.bg !== "transparent"){ ctx.fillStyle = cfg.bg; ctx.fillRect(0,0,W,H); }\n' +
+'      else ctx.clearRect(0,0,W,H);\n' +
+'\n' +
+'      ctx.strokeStyle = cfg.stroke;\n' +
+'      ctx.globalAlpha = cfg.op;\n' +
+'\n' +
+'      var pad = Math.max(cfg.rx, cfg.ry) * u * 0.6;\n' +
+'      var span = W + pad * 2;\n' +
+'      var eps = 0.002, n = cfg.count;\n' +
+'\n' +
+'      for (var i = 0; i < n; i++){\n' +
+'        var t = n === 1 ? 0.5 : i / (n - 1);\n' +
+'        var cx = -pad + t * span;\n' +
+'        var cy = wave(t, H, ph);\n' +
+'        var dy = (wave(t + eps, H, ph) - wave(t - eps, H, ph)) / (2 * eps * span);\n' +
+'        var slope = Math.atan(dy);\n' +
+'        var s = (1 + (cfg.grow - 1) * t) * u;\n' +
+'        var rot = slope * cfg.follow + (cfg.spin * t + spinOff) * Math.PI / 180;\n' +
+'        ctx.lineWidth = cfg.sw * u * (0.75 + 0.5 * Math.abs(Math.sin(t * Math.PI * 2 + ph)));\n' +
+'        ctx.beginPath();\n' +
+'        ctx.ellipse(cx, cy, cfg.rx * s, cfg.ry * s, rot, 0, Math.PI * 2);\n' +
+'        ctx.stroke();\n' +
+'      }\n' +
+'      ctx.globalAlpha = 1;\n' +
+'    }\n' +
+'\n' +
+'    function loop(now){\n' +
+'      if (lastT === null) lastT = now;\n' +
+'      var dt = Math.min((now - lastT) / 1000, 0.05);\n' +
+'      lastT = now;\n' +
+'      ph += cfg.speed * dt;\n' +
+'      spinOff += cfg.spinSpeed * dt;\n' +
+'      draw();\n' +
+'      rafId = running ? requestAnimationFrame(loop) : null;\n' +
+'    }\n' +
+'\n' +
+'    function updateRunning(){\n' +
+'      var should = visible && !reduced.matches && (cfg.speed !== 0 || cfg.spinSpeed !== 0);\n' +
+'      if (should && !running){ running = true; lastT = null; rafId = requestAnimationFrame(loop); }\n' +
+'      if (!should && running){ running = false; if (rafId) cancelAnimationFrame(rafId); rafId = null; draw(); }\n' +
+'    }\n' +
+'\n' +
+'    function resize(){\n' +
+'      var r = host.getBoundingClientRect();\n' +
+'      var dpr = Math.min(window.devicePixelRatio || 1, 2);\n' +
+'      canvas.width = Math.max(1, Math.round(r.width * dpr));\n' +
+'      canvas.height = Math.max(1, Math.round(r.height * dpr));\n' +
+'      u = canvas.width / cfg.designW;\n' +
+'      draw();\n' +
+'    }\n' +
+'\n' +
+'    if ("ResizeObserver" in window) new ResizeObserver(resize).observe(host);\n' +
+'    else window.addEventListener("resize", resize);\n' +
+'\n' +
+'    if ("IntersectionObserver" in window){\n' +
+'      new IntersectionObserver(function(entries){\n' +
+'        visible = entries[0].isIntersecting;\n' +
+'        updateRunning();\n' +
+'      }).observe(host);\n' +
+'    }\n' +
+'\n' +
+'    reduced.addEventListener ? reduced.addEventListener("change", updateRunning)\n' +
+'      : reduced.addListener(updateRunning);\n' +
+'    document.addEventListener("visibilitychange", function(){\n' +
+'      visible = !document.hidden;\n' +
+'      updateRunning();\n' +
+'    });\n' +
+'\n' +
+'    resize();\n' +
+'    updateRunning();\n' +
+'  })();\n' +
+'</' + 'script>\n' +
+'<!-- ============ FIN WAVE MESH BACKGROUND ============ -->\n';
+  }
+
+  var embedBtn = document.getElementById("dlEmbed");
+  var embedTimer = null;
+  function embedFeedback(ok){
+    embedBtn.textContent = ok ? "Copiado ✓" : "Error al copiar";
+    clearTimeout(embedTimer);
+    embedTimer = setTimeout(function(){ embedBtn.textContent = "Copiar embed"; }, 1600);
+  }
+  embedBtn.addEventListener("click", function(){
+    var code = buildEmbed();
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(
+        function(){ embedFeedback(true); },
+        function(){ embedFeedback(copyFallback(code)); }
+      );
+    } else {
+      embedFeedback(copyFallback(code));
+    }
+  });
+  function copyFallback(text){
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed; opacity:0;";
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch(e){}
+    ta.remove();
+    return ok;
+  }
+
+  // ---------- Init ----------
+  fitCanvas();
+  renderFrame();
+})();
+</script>
+</body>
+</html>
